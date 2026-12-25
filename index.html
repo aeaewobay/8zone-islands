@@ -619,7 +619,7 @@
               <span class="tag-chip">${escapeHtml(c.tag || "閃光點")}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
-              <span>${escapeHtml(c.createdAt || "剛剛")}</span>
+              <span>${escapeHtml(formatTimeAgo(c.createdAt))}</span>
               <button class="like-btn" type="button" data-comment-id="${escapeHtml(c.id)}">
                 ♡ ${c.likes || 0}
               </button>
@@ -709,7 +709,7 @@
         tag,
         text,
         likes: 0,
-        createdAt: "剛剛"
+        createdAt: Date.now()
       };
 
       island.comments = [newComment, ...(island.comments || [])];
@@ -736,7 +736,18 @@
       const target = islands[Math.floor(Math.random() * islands.length)];
       if (target) openIsland(target.id);
     });
-
+function formatTimeAgo(value) {
+  if (typeof value === "string") return value;
+  if (!value) return "剛剛";
+  const diffSec = Math.max(0, Math.floor((Date.now() - value) / 1000));
+  if (diffSec < 60) return "剛剛";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} 分鐘前`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} 小時前`;
+  const diffDay = Math.floor(diffHr / 24);
+  return `${diffDay} 天前`;
+}
     document.getElementById("shareBtn").addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(location.href);
