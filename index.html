@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8ZONE 群島｜Gurl, I'm Jealous...</title>
+  <style>
+    :root {
+      --sea-top: #cfeef7;
+      --sea-mid: #b6e3f0;
+      --sea-bottom: #96d2e4;
+      --ink: #24303a;
+      --muted: #52626e;
+      --paper: #fffdf9;
+      --border: rgba(36, 48, 58, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      color: var(--ink);
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(255,255,255,0.55) 0 80px, transparent 81px),
+        radial-gradient(circle at 86% 12%, rgba(255,255,255,0.45) 0 110px, transparent 111px),
+        radial-gradient(circle at 75% 84%, rgba(255,255,255,0.35) 0 140px, transparent 141px),
+        linear-gradient(180deg, var(--sea-top) 0%, var(--sea-mid) 48%, var(--sea-bottom) 100%);
+      overflow-x: hidden;
+    }
+
+    .waves {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(circle at 50% 100%, transparent 18px, rgba(255,255,255,0.28) 19px, rgba(255,255,255,0.28) 21px, transparent 22px);
+      background-size: 90px 46px;
+      opacity: 0.45;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 28px 20px 80px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 26px;
+      background: rgba(255, 253, 249, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      border-radius: 24px;
+      padding: 20px 24px;
+      box-shadow: 0 12px 30px rgba(36, 48, 58, 0.08);
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #2f6c82;
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(26px, 3.8vw, 38px);
+      line-height: 1.15;
+    }
+
+    .subtitle {
+      margin: 6px 0 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .sync-status {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(36, 48, 58, 0.08);
+      color: var(--ink);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      padding: 10px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(36, 48, 58, 0.12);
+    }
+
+    .btn-primary {
+      background: #24303a;
+      color: #fff;
+      border-color: #24303a;
+    }
+
+    .archipelago {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px 22px;
+      padding: 14px 4px 20px;
+      align-items: center;
+    }
+
+    .island-wrap {
+      display: flex;
+      justify-content: center;
+      animation: float 5.5s ease-in-out infinite;
+    }
+
+    .island-wrap:nth-child(even) {
+      animation-duration: 6.4s;
+      animation-delay: -1.8s;
+      margin-top: 22px;
+    }
+
+    .island-wrap:nth-child(3n) {
+      animation-duration: 5.9s;
+      animation-delay: -3.1s;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .island {
+      width: 100%;
+      max-width: 340px;
+      position: relative;
+      cursor: pointer;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      text-align: center;
+      color: inherit;
+      transition: transform 0.22s ease;
+    }
+
+    .island:hover {
+      transform: scale(1.04) translateY(-4px);
+    }
+
+    .island-shape {
+      position: relative;
+      padding: 28px 22px 24px;
+      border-radius: 58% 42% 52% 48% / 44% 56% 44% 56%;
+      background: var(--island-color);
+      box-shadow:
+        0 14px 0 rgba(255, 255, 255, 0.72),
+        0 20px 0 rgba(36, 48, 58, 0.10),
+        0 26px 36px rgba(36, 48, 58, 0.16);
+      border: 4px solid #fffdf9;
+      min-height: 215px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .island-wrap:nth-child(2n) .island-shape {
+      border-radius: 44% 56% 42% 58% / 56% 44% 54% 46%;
+    }
+
+    .island-wrap:nth-child(3n) .island-shape {
+      border-radius: 50% 50% 44% 56% / 48% 58% 42% 52%;
+    }
+
+    .island-icons {
+      font-size: 32px;
+      line-height: 1;
+      letter-spacing: 6px;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.14));
+    }
+
+    .island-name {
+      font-size: 22px;
+      font-weight: 800;
+      margin: 0;
+      color: var(--island-text, #fff);
+      text-shadow: var(--island-shadow, 0 1px 6px rgba(0,0,0,0.18));
+    }
+
+    .island-meta {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--island-text, #fff);
+      background: rgba(0, 0, 0, 0.14);
+      padding: 4px 11px;
+      border-radius: 999px;
+    }
+
+    .island.light-ink .island-meta {
+      background: rgba(255, 255, 255, 0.65);
+      color: #24303a;
+    }
+
+    .island-badge {
+      position: absolute;
+      top: -6px;
+      right: 16px;
+      background: #24303a;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.16);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 32, 42, 0.52);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 640px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--paper);
+      border-radius: 26px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.25);
+      overflow-x: hidden;
+    }
+
+    .modal-banner {
+      padding: 22px 24px 18px;
+      background: var(--active-color, #24303a);
+      color: var(--active-text, #fff);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .modal-body {
+      padding: 22px 24px 26px;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: 12px;
+      background: #f4f7f8;
+      padding: 16px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      border: 1px solid rgba(36, 48, 58, 0.16);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    textarea {
+      min-height: 82px;
+      resize: vertical;
+    }
+
+    .comment-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .comment {
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: 0 4px 12px rgba(36, 48, 58, 0.04);
+    }
+
+    .comment-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .tag-chip {
+      display: inline-block;
+      margin-left: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #e9f2f5;
+      color: #24303a;
+    }
+
+    .like-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 999px;
+      padding: 3px 10px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #24303a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 960px) {
+      .archipelago { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 620px) {
+      .archipelago { grid-template-columns: 1fr; gap: 24px; }
+      .island-wrap:nth-child(even) { margin-top: 0; }
+      .form-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="waves"></div>
+
+  <div class="container">
+    <header>
+      <div>
+        <div class="eyebrow">9 Friends Archipelago</div>
+        <h1>8ZONE 群島</h1>
+        <p class="subtitle">點選任何一座小島即可登島拜訪，留下你最羨慕對方的閃光點與讚美。</p>
+        <div class="sync-status" id="syncStatus">連線中…</div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="shareBtn" type="button">複製網址分享</button>
+        <button class="btn btn-primary" id="randomIslandBtn" type="button">隨機登島</button>
+      </div>
+    </header>
+
+    <main class="archipelago" id="archipelago"></main>
+  </div>
+
+  <div class="modal-backdrop" id="islandModal" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-banner" id="modalBanner">
+        <div id="modalHeaderInfo"></div>
+        <button class="btn" id="closeModalBtn" type="button">離開這座島</button>
+      </div>
+      <div class="modal-body">
+        <form class="form-grid" id="commentForm">
+          <div class="form-row">
+            <label>
+              我是哪一位島民
+              <input type="text" id="authorInput" placeholder="例如：Ashley" required />
+            </label>
+            <label>
+              羨慕標籤
+              <select id="tagInput">
+                <option value="超有魅力">超有魅力</option>
+                <option value="穿搭／風格">穿搭／風格</option>
+                <option value="才華技能">才華技能</option>
+                <option value="生活能量">生活能量</option>
+                <option value="讓人好放心">讓人好放心</option>
+              </select>
+            </label>
+          </div>
+          <label>
+            我想跟你說我超羨慕你……
+            <textarea id="commentInput" placeholder="寫下你羨慕對方的細節吧！" required></textarea>
+          </label>
+          <div style="display:flex;justify-content:flex-end;">
+            <button class="btn btn-primary" type="submit">放進漂流瓶送出</button>
+          </div>
+        </form>
+
+        <div class="comment-list" id="commentList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      onSnapshot,
+      updateDoc,
+      arrayUnion
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCra1w4qZ2EzsGhXlUzwxqwbkElUKrF4Vw",
+      authDomain: "zoneeightislands.firebaseapp.com",
+      projectId: "zoneeightislands",
+      storageBucket: "zoneeightislands.firebasestorage.app",
+      messagingSenderId: "1037261900228",
+      appId: "1:1037261900228:web:d135a0f83ba7929f60bc91",
+      measurementId: "G-B8VYPLVE96"
+    };
+
+    const STORAGE_KEY = "eightzone_islands_fallback_v1";
+
+    const DEFAULT_ISLANDS = [
+      { id: "hsuan", name: "暄暄 Hsuan", icons: "📸 ✂️ ✨", color: "#5B7C99", comments: [] },
+      { id: "aeaew", name: "阿奧 ’ae’aew", icons: "🎨 🌈 🔥", color: "#9E4738", comments: [] },
+      { id: "littlep", name: "小批 Little P", icons: "🍍 👑 💜", color: "#9B89C9", comments: [] },
+      { id: "saur", name: "叟 Saur", icons: "🍳 🦕 🥚", color: "#FFE156", comments: [] },
+      { id: "4j", name: "師姐 4J", icons: "🏓 👓 🧊", color: "#009698", comments: [] },
+      { id: "yumi", name: "董 Yumi", icons: "📷 🧮 🍵", color: "#7CD8CE", comments: [] },
+      { id: "star", name: "斯大 Star", icons: "🐶 ⛰️ 🌿", color: "#FFF01F", comments: [] },
+      { id: "montagna", name: "大山 Montagna", icons: "👩🏻‍🦱 ⭐ 🇺🇸", color: "#FFC0CB", comments: [] },
+      { id: "ashley", name: "欸許利 Ashley", icons: "🧳 🦘 🐨", color: "#5CE1E6", comments: [] }
+    ];
+
+    let islands = loadLocal();
+    let activeIslandId = null;
+    let db = null;
+    let cloudEnabled = false;
+
+    const archipelago = document.getElementById("archipelago");
+    const islandModal = document.getElementById("islandModal");
+    const modalBanner = document.getElementById("modalBanner");
+    const modalHeaderInfo = document.getElementById("modalHeaderInfo");
+    const commentList = document.getElementById("commentList");
+    const syncStatus = document.getElementById("syncStatus");
+    const toast = document.getElementById("toast");
+
+    function isLightColor(hex) {
+      const clean = hex.replace("#", "");
+      const r = parseInt(clean.substring(0, 2), 16);
+      const g = parseInt(clean.substring(2, 4), 16);
+      const b = parseInt(clean.substring(4, 6), 16);
+      return (r * 299 + g * 587 + b * 114) / 1000 > 165;
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_ISLANDS);
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length ? parsed : structuredClone(DEFAULT_ISLANDS);
+      } catch {
+        return structuredClone(DEFAULT_ISLANDS);
+      }
+    }
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(islands));
+    }
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.remove("show"), 2000);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function mergeWithDefaults(remoteList) {
+      const map = new Map((remoteList || []).map((item) => [item.id, item]));
+      return DEFAULT_ISLANDS.map((base) => {
+        const found = map.get(base.id);
+        return {
+          ...base,
+          comments: Array.isArray(found?.comments) ? found.comments : []
+        };
+      });
+    }
+
+    function renderArchipelago() {
+      archipelago.innerHTML = islands.map((island) => {
+        const light = isLightColor(island.color);
+        const textColor = light ? "#24303a" : "#ffffff";
+        const textShadow = light ? "none" : "0 2px 8px rgba(0,0,0,0.22)";
+        const totalLikes = (island.comments || []).reduce((sum, c) => sum + (c.likes || 0), 0);
+
+        return `
+          <div class="island-wrap">
+            <button
+              class="island ${light ? "light-ink" : ""}"
+              type="button"
+              data-id="${escapeHtml(island.id)}"
+              style="--island-color:${escapeHtml(island.color)};--island-text:${textColor};--island-shadow:${textShadow};"
+            >
+              <span class="island-badge">✉ ${(island.comments || []).length}</span>
+              <div class="island-shape">
+                <div class="island-icons">${escapeHtml(island.icons)}</div>
+                <h2 class="island-name">${escapeHtml(island.name)}</h2>
+                <div class="island-meta">點我登島 · ♡ ${totalLikes}</div>
+              </div>
+            </button>
+          </div>
+        `;
+      }).join("");
+
+      archipelago.querySelectorAll(".island").forEach((el) => {
+        el.addEventListener("click", () => openIsland(el.dataset.id));
+      });
+    }
+
+    function openIsland(id) {
+      activeIslandId = id;
+      renderModal();
+      islandModal.classList.add("open");
+    }
+
+    function renderModal() {
+      const island = islands.find((i) => i.id === activeIslandId);
+      if (!island) return;
+
+      const light = isLightColor(island.color);
+      modalBanner.style.setProperty("--active-color", island.color);
+      modalBanner.style.setProperty("--active-text", light ? "#24303a" : "#ffffff");
+
+      modalHeaderInfo.innerHTML = `
+        <div style="font-size:28px;line-height:1;margin-bottom:6px;">${escapeHtml(island.icons)}</div>
+        <h2 style="margin:0;font-size:26px;">${escapeHtml(island.name)} 的小島</h2>
+      `;
+
+      const comments = island.comments || [];
+      if (!comments.length) {
+        commentList.innerHTML = `<p style="color:#52626e;text-align:center;">這座島還沒有收到漂流瓶，快來寫下第一則羨慕留言吧！</p>`;
+        return;
+      }
+
+      commentList.innerHTML = comments.map((c) => `
+        <div class="comment">
+          <div class="comment-meta">
+            <div>
+              <strong>${escapeHtml(c.author)}</strong>
+              <span class="tag-chip">${escapeHtml(c.tag || "閃光點")}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span>${escapeHtml(c.createdAt || "剛剛")}</span>
+              <button class="like-btn" type="button" data-comment-id="${escapeHtml(c.id)}">
+                ♡ ${c.likes || 0}
+              </button>
+            </div>
+          </div>
+          <p style="margin:0;line-height:1.6;">${escapeHtml(c.text)}</p>
+        </div>
+      `).join("");
+
+      commentList.querySelectorAll(".like-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const updatedComments = comments.map((c) =>
+            c.id === btn.dataset.commentId ? { ...c, likes: (c.likes || 0) + 1 } : c
+          );
+          island.comments = updatedComments;
+          saveLocal();
+          renderModal();
+          renderArchipelago();
+
+          if (cloudEnabled && db) {
+            try {
+              await updateDoc(doc(db, "islands", island.id), { comments: updatedComments });
+            } catch {
+              showToast("雲端按讚同步失敗，先存本機");
+            }
+          }
+        });
+      });
+    }
+
+    async function initCloudSync() {
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        cloudEnabled = true;
+        syncStatus.textContent = "已連線 Firestore 即時同步";
+
+        DEFAULT_ISLANDS.forEach((base) => {
+          const ref = doc(db, "islands", base.id);
+          onSnapshot(ref, async (snap) => {
+            if (!snap.exists()) {
+              await setDoc(ref, { id: base.id, name: base.name, comments: [] }, { merge: true });
+              return;
+            }
+            const data = snap.data();
+            islands = mergeWithDefaults(
+              islands.map((item) =>
+                item.id === base.id ? { ...item, comments: data.comments || [] } : item
+              )
+            );
+            saveLocal();
+            renderArchipelago();
+            if (activeIslandId === base.id) renderModal();
+          });
+        });
+      } catch {
+        cloudEnabled = false;
+        syncStatus.textContent = "雲端連線失敗，改用本機儲存";
+      }
+    }
+
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      islandModal.classList.remove("open");
+      activeIslandId = null;
+    });
+
+    islandModal.addEventListener("click", (e) => {
+      if (e.target === islandModal) {
+        islandModal.classList.remove("open");
+        activeIslandId = null;
+      }
+    });
+
+    document.getElementById("commentForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const island = islands.find((i) => i.id === activeIslandId);
+      if (!island) return;
+
+      const author = document.getElementById("authorInput").value.trim();
+      const tag = document.getElementById("tagInput").value;
+      const text = document.getElementById("commentInput").value.trim();
+      if (!author || !text) return;
+
+      const newComment = {
+        id: "c_" + Date.now(),
+        author,
+        tag,
+        text,
+        likes: 0,
+        createdAt: "剛剛"
+      };
+
+      island.comments = [newComment, ...(island.comments || [])];
+      saveLocal();
+      document.getElementById("commentInput").value = "";
+      renderModal();
+      renderArchipelago();
+      showToast(`已送出漂流瓶給 ${island.name}`);
+
+      if (cloudEnabled && db) {
+        try {
+          await setDoc(
+            doc(db, "islands", island.id),
+            { id: island.id, name: island.name, comments: arrayUnion(newComment) },
+            { merge: true }
+          );
+        } catch {
+          showToast("雲端同步失敗，請確認 Firestore 測試模式");
+        }
+      }
+    });
+
+    document.getElementById("randomIslandBtn").addEventListener("click", () => {
+      const target = islands[Math.floor(Math.random() * islands.length)];
+      if (target) openIsland(target.id);
+    });
+
+    document.getElementById("shareBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(location.href);
+        showToast("已複製群島網址");
+      } catch {
+        showToast("請手動複製網址列分享");
+      }
+    });
+
+    renderArchipelago();
+    initCloudSync();
+  </script>
+</body>
+</html>
