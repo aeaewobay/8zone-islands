@@ -130,6 +130,12 @@
       border-color: #24303a;
     }
 
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 999px;
+    }
+
     .archipelago {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -293,6 +299,23 @@
       border: 1px solid var(--border);
     }
 
+    .reply-banner {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: #e6f2f6;
+      color: #24303a;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .reply-banner.open {
+      display: flex;
+    }
+
     .form-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -339,6 +362,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
       font-size: 13px;
       color: var(--muted);
@@ -356,7 +380,7 @@
       color: #24303a;
     }
 
-    .like-btn {
+    .like-btn, .reply-btn, .del-btn {
       border: 1px solid var(--border);
       background: #fff;
       border-radius: 999px;
@@ -364,6 +388,38 @@
       cursor: pointer;
       font-size: 12.5px;
       font-weight: 700;
+      color: var(--ink);
+    }
+
+    .del-btn {
+      color: #9e2a2b;
+      border-color: rgba(158, 42, 43, 0.25);
+    }
+
+    .replies-box {
+      margin-top: 10px;
+      padding-left: 14px;
+      border-left: 2px solid rgba(36, 48, 58, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .reply-item {
+      background: #f7fafb;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 13.5px;
+    }
+
+    .reply-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 3px;
     }
 
     .toast {
@@ -410,6 +466,7 @@
         <div class="sync-status" id="syncStatus">連線中…</div>
       </div>
       <div class="actions">
+        <button class="btn" id="adminBtn" type="button">管理鎖定</button>
         <button class="btn" id="shareBtn" type="button">複製網址分享</button>
         <button class="btn btn-primary" id="randomIslandBtn" type="button">隨機登島</button>
       </div>
@@ -426,6 +483,10 @@
       </div>
       <div class="modal-body">
         <form class="form-grid" id="commentForm">
+          <div class="reply-banner" id="replyBanner">
+            <span id="replyBannerText"></span>
+            <button class="btn btn-sm" id="cancelReplyBtn" type="button">取消回覆</button>
+          </div>
           <div class="form-row">
             <label>
               我是哪一位島民
@@ -447,7 +508,7 @@
             <textarea id="commentInput" placeholder="寫下你羨慕對方的細節吧！" required></textarea>
           </label>
           <div style="display:flex;justify-content:flex-end;">
-            <button class="btn btn-primary" type="submit">放進漂流瓶送出</button>
+            <button class="btn btn-primary" id="submitCommentBtn" type="submit">放進漂流瓶送出</button>
           </div>
         </form>
 
@@ -463,10 +524,9 @@
     import {
       getFirestore,
       doc,
+      getDoc,
       setDoc,
-      onSnapshot,
-      updateDoc,
-      arrayUnion
+      onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -480,6 +540,7 @@
     };
 
     const STORAGE_KEY = "eightzone_islands_fallback_v1";
+    const ADMIN_PASS = "aeaewisthebest"; // 建議改成只有你知道的密碼
 
     const DEFAULT_ISLANDS = [
       { id: "hsuan", name: "暄暄 Hsuan", icons: "📖 ✂️ ✨", color: "#5B7C99", comments: [] },
@@ -495,6 +556,7 @@
 
     let islands = loadLocal();
     let activeIslandId = null;
+    let replyTarget = null; // { commentId, author }
     let db = null;
     let cloudEnabled = false;
 
@@ -505,6 +567,18 @@
     const commentList = document.getElementById("commentList");
     const syncStatus = document.getElementById("syncStatus");
     const toast = document.getElementById("toast");
+    const adminBtn = document.getElementById("adminBtn");
+    const replyBanner = document.getElementById("replyBanner");
+    const replyBannerText = document.getElementById("replyBannerText");
+    const submitCommentBtn = document.getElementById("submitCommentBtn");
+
+    function isAdminUnlocked() {
+      return sessionStorage.getItem("zone8_admin_ok") === "1";
+    }
+
+    function updateAdminButton() {
+      adminBtn.textContent = isAdminUnlocked() ? "管理已解鎖" : "管理鎖定";
+    }
 
     function isLightColor(hex) {
       const clean = hex.replace("#", "");
@@ -514,12 +588,26 @@
       return (r * 299 + g * 587 + b * 114) / 1000 > 165;
     }
 
+    function normalizeComments(list) {
+      if (!Array.isArray(list)) return [];
+      return list.map((c, idx) => ({
+        id: c?.id || `c_legacy_${idx}`,
+        author: c?.author || "旅人",
+        tag: c?.tag || "閃光點",
+        text: c?.text || "",
+        likes: Number(c?.likes) || 0,
+        createdAt: c?.createdAt ?? "剛剛",
+        replies: Array.isArray(c?.replies) ? c.replies : []
+      }));
+    }
+
     function loadLocal() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(DEFAULT_ISLANDS);
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) && parsed.length ? parsed : structuredClone(DEFAULT_ISLANDS);
+        if (!Array.isArray(parsed) || !parsed.length) return structuredClone(DEFAULT_ISLANDS);
+        return mergeWithDefaults(parsed);
       } catch {
         return structuredClone(DEFAULT_ISLANDS);
       }
@@ -533,15 +621,28 @@
       toast.textContent = msg;
       toast.classList.add("show");
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => toast.classList.remove("show"), 2000);
+      showToast._t = setTimeout(() => toast.classList.remove("show"), 2200);
     }
 
     function escapeHtml(str) {
-      return String(str)
+      return String(str ?? "")
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;")
         .replaceAll('"', "&quot;");
+    }
+
+    function formatTimeAgo(value) {
+      if (typeof value === "string") return value;
+      if (!value) return "剛剛";
+      const diffSec = Math.max(0, Math.floor((Date.now() - value) / 1000));
+      if (diffSec < 60) return "剛剛";
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin} 分鐘前`;
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return `${diffHr} 小時前`;
+      const diffDay = Math.floor(diffHr / 24);
+      return `${diffDay} 天前`;
     }
 
     function mergeWithDefaults(remoteList) {
@@ -550,9 +651,52 @@
         const found = map.get(base.id);
         return {
           ...base,
-          comments: Array.isArray(found?.comments) ? found.comments : []
+          comments: normalizeComments(found?.comments)
         };
       });
+    }
+
+    function setReplyTarget(commentId, author) {
+      replyTarget = commentId ? { commentId, author: author || "旅人" } : null;
+      if (replyTarget) {
+        replyBannerText.textContent = `正在回覆 ${replyTarget.author}`;
+        replyBanner.classList.add("open");
+        submitCommentBtn.textContent = "送出回覆";
+      } else {
+        replyBannerText.textContent = "";
+        replyBanner.classList.remove("open");
+        submitCommentBtn.textContent = "放進漂流瓶送出";
+      }
+    }
+
+    async function saveIslandSafe(island, { allowEmptyOverwrite = false } = {}) {
+      island.comments = normalizeComments(island.comments);
+      saveLocal();
+      if (!cloudEnabled || !db) return;
+
+      const ref = doc(db, "islands", island.id);
+      try {
+        const snap = await getDoc(ref);
+        const cloudComments = snap.exists() ? normalizeComments(snap.data()?.comments) : [];
+
+        // 防呆：若本機準備寫入空陣列，但雲端其實還有留言，擋下覆蓋並回填本機
+        if (!allowEmptyOverwrite && island.comments.length === 0 && cloudComments.length > 0) {
+          island.comments = cloudComments;
+          saveLocal();
+          renderArchipelago();
+          if (activeIslandId === island.id) renderModal();
+          showToast("已擋下空陣列覆蓋，保留雲端留言");
+          return;
+        }
+
+        await setDoc(
+          ref,
+          { id: island.id, name: island.name, comments: island.comments },
+          { merge: true }
+        );
+      } catch {
+        showToast("雲端同步失敗，已保留本機紀錄");
+      }
     }
 
     function renderArchipelago() {
@@ -560,7 +704,9 @@
         const light = isLightColor(island.color);
         const textColor = light ? "#24303a" : "#ffffff";
         const textShadow = light ? "none" : "0 2px 8px rgba(0,0,0,0.22)";
-        const totalLikes = (island.comments || []).reduce((sum, c) => sum + (c.likes || 0), 0);
+        const comments = island.comments || [];
+        const totalLikes = comments.reduce((sum, c) => sum + (c.likes || 0), 0);
+        const totalReplies = comments.reduce((sum, c) => sum + ((c.replies || []).length), 0);
 
         return `
           <div class="island-wrap">
@@ -570,7 +716,7 @@
               data-id="${escapeHtml(island.id)}"
               style="--island-color:${escapeHtml(island.color)};--island-text:${textColor};--island-shadow:${textShadow};"
             >
-              <span class="island-badge">✉ ${(island.comments || []).length}</span>
+              <span class="island-badge">✉ ${comments.length + totalReplies}</span>
               <div class="island-shape">
                 <div class="island-icons">${escapeHtml(island.icons)}</div>
                 <h2 class="island-name">${escapeHtml(island.name)}</h2>
@@ -588,6 +734,7 @@
 
     function openIsland(id) {
       activeIslandId = id;
+      setReplyTarget(null);
       renderModal();
       islandModal.classList.add("open");
     }
@@ -605,47 +752,77 @@
         <h2 style="margin:0;font-size:26px;">${escapeHtml(island.name)} 的小島</h2>
       `;
 
-      const comments = island.comments || [];
+      const comments = normalizeComments(island.comments);
+      const admin = isAdminUnlocked();
+
       if (!comments.length) {
         commentList.innerHTML = `<p style="color:#52626e;text-align:center;">這座島還沒有收到漂流瓶，快來寫下第一則羨慕留言吧！</p>`;
         return;
       }
 
-      commentList.innerHTML = comments.map((c) => `
-        <div class="comment">
-          <div class="comment-meta">
-            <div>
-              <strong>${escapeHtml(c.author)}</strong>
-              <span class="tag-chip">${escapeHtml(c.tag || "閃光點")}</span>
+      commentList.innerHTML = comments.map((c) => {
+        const repliesHtml = (c.replies || []).map((r) => `
+          <div class="reply-item">
+            <div class="reply-meta">
+              <span><strong>${escapeHtml(r.author)}</strong> · 回覆</span>
+              <span>${escapeHtml(formatTimeAgo(r.createdAt))}</span>
             </div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span>${escapeHtml(formatTimeAgo(c.createdAt))}</span>
-              <button class="like-btn" type="button" data-comment-id="${escapeHtml(c.id)}">
-                ♡ ${c.likes || 0}
-              </button>
-            </div>
+            <div style="line-height:1.5;">${escapeHtml(r.text)}</div>
           </div>
-          <p style="margin:0;line-height:1.6;">${escapeHtml(c.text)}</p>
-        </div>
-      `).join("");
+        `).join("");
+
+        const delBtn = admin
+          ? `<button class="del-btn" type="button" data-comment-id="${escapeHtml(c.id)}">刪除</button>`
+          : "";
+
+        return `
+          <div class="comment">
+            <div class="comment-meta">
+              <div>
+                <strong>${escapeHtml(c.author)}</strong>
+                <span class="tag-chip">${escapeHtml(c.tag || "閃光點")}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span>${escapeHtml(formatTimeAgo(c.createdAt))}</span>
+                <button class="reply-btn" type="button" data-comment-id="${escapeHtml(c.id)}" data-author="${escapeHtml(c.author)}">回覆</button>
+                <button class="like-btn" type="button" data-comment-id="${escapeHtml(c.id)}">♡ ${c.likes || 0}</button>
+                ${delBtn}
+              </div>
+            </div>
+            <p style="margin:0;line-height:1.6;">${escapeHtml(c.text)}</p>
+            ${repliesHtml ? `<div class="replies-box">${repliesHtml}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      commentList.querySelectorAll(".reply-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          setReplyTarget(btn.dataset.commentId, btn.dataset.author);
+          document.getElementById("commentInput")?.focus();
+        });
+      });
 
       commentList.querySelectorAll(".like-btn").forEach((btn) => {
         btn.addEventListener("click", async () => {
-          const updatedComments = comments.map((c) =>
+          island.comments = comments.map((c) =>
             c.id === btn.dataset.commentId ? { ...c, likes: (c.likes || 0) + 1 } : c
           );
-          island.comments = updatedComments;
-          saveLocal();
           renderModal();
           renderArchipelago();
+          await saveIslandSafe(island);
+        });
+      });
 
-          if (cloudEnabled && db) {
-            try {
-              await updateDoc(doc(db, "islands", island.id), { comments: updatedComments });
-            } catch {
-              showToast("雲端按讚同步失敗，先存本機");
-            }
-          }
+      commentList.querySelectorAll(".del-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!isAdminUnlocked()) return;
+          const targetId = btn.dataset.commentId;
+          island.comments = comments.filter((c) => c.id !== targetId);
+          if (replyTarget?.commentId === targetId) setReplyTarget(null);
+          renderModal();
+          renderArchipelago();
+          await saveIslandSafe(island, { allowEmptyOverwrite: true });
+          showToast("已刪除留言");
         });
       });
     }
@@ -660,14 +837,29 @@
         DEFAULT_ISLANDS.forEach((base) => {
           const ref = doc(db, "islands", base.id);
           onSnapshot(ref, async (snap) => {
+            const localIsland = islands.find((i) => i.id === base.id);
+            const localComments = normalizeComments(localIsland?.comments);
+
             if (!snap.exists()) {
-              await setDoc(ref, { id: base.id, name: base.name, comments: [] }, { merge: true });
+              // 若本機已有留言，不以空陣列覆蓋；只在真的完全沒資料時建空文件
+              if (localComments.length === 0) {
+                await setDoc(ref, { id: base.id, name: base.name, comments: [] }, { merge: true });
+              }
               return;
             }
+
             const data = snap.data();
+            const cloudComments = normalizeComments(data?.comments);
+
+            // 若雲端剛好為空但本機還有非空留言，不把本機洗掉
+            const effectiveComments =
+              cloudComments.length === 0 && localComments.length > 0
+                ? localComments
+                : cloudComments;
+
             islands = mergeWithDefaults(
               islands.map((item) =>
-                item.id === base.id ? { ...item, comments: data.comments || [] } : item
+                item.id === base.id ? { ...item, comments: effectiveComments } : item
               )
             );
             saveLocal();
@@ -681,15 +873,40 @@
       }
     }
 
+    adminBtn.addEventListener("click", () => {
+      if (isAdminUnlocked()) {
+        sessionStorage.removeItem("zone8_admin_ok");
+        updateAdminButton();
+        if (activeIslandId) renderModal();
+        showToast("已鎖定管理模式");
+        return;
+      }
+      const input = prompt("輸入管理員密碼以解鎖刪除留言");
+      if (input === ADMIN_PASS) {
+        sessionStorage.setItem("zone8_admin_ok", "1");
+        updateAdminButton();
+        if (activeIslandId) renderModal();
+        showToast("已解鎖刪除留言");
+      } else if (input !== null) {
+        showToast("密碼錯誤");
+      }
+    });
+
+    document.getElementById("cancelReplyBtn").addEventListener("click", () => {
+      setReplyTarget(null);
+    });
+
     document.getElementById("closeModalBtn").addEventListener("click", () => {
       islandModal.classList.remove("open");
       activeIslandId = null;
+      setReplyTarget(null);
     });
 
     islandModal.addEventListener("click", (e) => {
       if (e.target === islandModal) {
         islandModal.classList.remove("open");
         activeIslandId = null;
+        setReplyTarget(null);
       }
     });
 
@@ -703,51 +920,45 @@
       const text = document.getElementById("commentInput").value.trim();
       if (!author || !text) return;
 
-      const newComment = {
-        id: "c_" + Date.now(),
-        author,
-        tag,
-        text,
-        likes: 0,
-        createdAt: Date.now()
-      };
+      island.comments = normalizeComments(island.comments);
 
-      island.comments = [newComment, ...(island.comments || [])];
-      saveLocal();
+      if (replyTarget) {
+        const parent = island.comments.find((c) => c.id === replyTarget.commentId);
+        if (parent) {
+          parent.replies = Array.isArray(parent.replies) ? parent.replies : [];
+          parent.replies.push({
+            id: "r_" + Date.now(),
+            author,
+            text,
+            createdAt: Date.now()
+          });
+        }
+        setReplyTarget(null);
+        showToast(`已回覆 ${island.name} 的留言`);
+      } else {
+        island.comments.unshift({
+          id: "c_" + Date.now(),
+          author,
+          tag,
+          text,
+          likes: 0,
+          replies: [],
+          createdAt: Date.now()
+        });
+        showToast(`已送出漂流瓶給 ${island.name}`);
+      }
+
       document.getElementById("commentInput").value = "";
       renderModal();
       renderArchipelago();
-      showToast(`已送出漂流瓶給 ${island.name}`);
-
-      if (cloudEnabled && db) {
-        try {
-          await setDoc(
-            doc(db, "islands", island.id),
-            { id: island.id, name: island.name, comments: arrayUnion(newComment) },
-            { merge: true }
-          );
-        } catch {
-          showToast("雲端同步失敗，請確認 Firestore 測試模式");
-        }
-      }
+      await saveIslandSafe(island);
     });
 
     document.getElementById("randomIslandBtn").addEventListener("click", () => {
       const target = islands[Math.floor(Math.random() * islands.length)];
       if (target) openIsland(target.id);
     });
-function formatTimeAgo(value) {
-  if (typeof value === "string") return value;
-  if (!value) return "剛剛";
-  const diffSec = Math.max(0, Math.floor((Date.now() - value) / 1000));
-  if (diffSec < 60) return "剛剛";
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} 分鐘前`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr} 小時前`;
-  const diffDay = Math.floor(diffHr / 24);
-  return `${diffDay} 天前`;
-}
+
     document.getElementById("shareBtn").addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(location.href);
@@ -757,6 +968,7 @@ function formatTimeAgo(value) {
       }
     });
 
+    updateAdminButton();
     renderArchipelago();
     initCloudSync();
   </script>
